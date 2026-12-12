@@ -8,62 +8,151 @@
 //---------------------------------------------------------------------------
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Azure;
+using Azure.Identity;
+using Azure.Storage;
+using Azure.Storage.Blobs;
 using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-using Microsoft.WindowsAzure.Storage;
-using Microsoft.WindowsAzure.Storage.Auth;
+using Task = Microsoft.Build.Utilities.Task;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
-    /// <summary>
-    /// Base class for all storage tasks.
-    /// </summary>
-    public abstract class BaseStorageTask : Task
+    public abstract class BaseStorageTask : Task, ICancelableTask
     {
+        private const string DevelopmentStorageConnectionString = "UseDevelopmentStorage=true";
+
+        private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
+
         /// <summary>
-        /// Name of the Azure storage account to connect to.
+        /// Storage account name used with a shared key, SAS token, or Microsoft Entra ID.
         /// </summary>
-        [Required]
         public string StorageAccount { get; set; }
 
         /// <summary>
-        /// Authentication key for the Azure storage account.
+        /// Shared access key for the Azure storage account.
         /// </summary>
         public string StorageAuthentication { get; set; }
 
         /// <summary>
-        /// Indicates whether the task should connect to the Azure storage emulator.
+        /// Shared access signature (SAS) token for the Azure storage account.
         /// </summary>
-        /// <remarks>If true then the storage account and authentication key values are ignored.</remarks>
+        public string StorageSasToken { get; set; }
+
+        /// <summary>
+        /// Connection string used in place of the account name and credentials.
+        /// <see cref="StorageEmulator"/> takes precedence.
+        /// </summary>
+        public string StorageConnectionString { get; set; }
+
+        /// <summary>
+        /// Enables Microsoft Entra ID authentication through <see cref="DefaultAzureCredential"/>
+        /// when using an account name without a shared key or SAS token.
+        /// </summary>
+        public bool StorageUseAzureCredential { get; set; }
+
+        /// <summary>
+        /// Connects to the local Azurite emulator and overrides all other connection settings.
+        /// </summary>
         public bool StorageEmulator { get; set; }
 
         /// <summary>
-        /// Attempts to connect to the Azure storage account.
+        /// Token that derived tasks can pass to Azure SDK calls to honor MSBuild cancellation.
         /// </summary>
-        /// <param name="account">Azure storage account.</param>
-        /// <returns>True if the Azure storage account could be determined otherwise false.</returns>
-        protected bool TryConnect(out CloudStorageAccount account)
+        protected CancellationToken CancellationToken => this.cancellation.Token;
+
+        /// <inheritdoc />
+        public void Cancel() => this.cancellation.Cancel();
+
+        /// <inheritdoc />
+        public sealed override bool Execute()
         {
-            if (this.StorageEmulator)
+            if (!this.TryConnect(out var client))
             {
-                return CloudStorageAccount.TryParse("UseDevelopmentStorage=true", out account);
-            }
-
-            if (String.IsNullOrEmpty(this.StorageAuthentication))
-            {
-                // TODO: Try to read authentication key from Windows credential manager.
-
-                // TODO: bring back this log message when it can be tested correctly.
-                //this.Log.LogError("Cannot locate authentication key in Windows credential manager for account: {0}", this.AccountString);
-
-                account = null;
                 return false;
             }
 
-            StorageCredentials cred = new StorageCredentials(this.StorageAccount, this.StorageAuthentication);
+            try
+            {
+                return this.ExecuteAsync(client).GetAwaiter().GetResult() && !this.Log.HasLoggedErrors;
+            }
+            catch (OperationCanceledException) when (this.CancellationToken.IsCancellationRequested)
+            {
+                this.Log.LogWarning("{0} was canceled.", this.GetType().Name);
+                return false;
+            }
+            catch (RequestFailedException e)
+            {
+                this.Log.LogError("Azure storage request failed ({0}{1}): {2}", e.Status, String.IsNullOrEmpty(e.ErrorCode) ? String.Empty : " " + e.ErrorCode, e.Message);
+                return false;
+            }
+            catch (AuthenticationFailedException e)
+            {
+                this.Log.LogError("Azure authentication failed: {0}", e.Message);
+                return false;
+            }
+        }
 
-            account = new CloudStorageAccount(cred, false);
-            return true;
+        /// <summary>
+        /// Executes the task against the connected storage account.
+        /// </summary>
+        /// <param name="client">Client configured for the storage account's blob service.</param>
+        /// <returns>True on success. The caller also checks for logged errors.</returns>
+        protected abstract Task<bool> ExecuteAsync(BlobServiceClient client);
+
+        /// <summary>
+        /// Creates a blob service client from the task's connection settings.
+        /// </summary>
+        /// <param name="client">The configured client, or null if configuration fails.</param>
+        /// <returns>True if the client was created. Configuration failures are logged.</returns>
+        protected bool TryConnect(out BlobServiceClient client)
+        {
+            client = null;
+
+            try
+            {
+                if (this.StorageEmulator)
+                {
+                    client = new BlobServiceClient(DevelopmentStorageConnectionString);
+                }
+                else if (!String.IsNullOrEmpty(this.StorageConnectionString))
+                {
+                    client = new BlobServiceClient(this.StorageConnectionString);
+                }
+                else if (String.IsNullOrEmpty(this.StorageAccount))
+                {
+                    this.Log.LogError("A storage account name, connection string or the storage emulator must be specified.");
+                }
+                else
+                {
+                    var serviceUri = new Uri($"https://{this.StorageAccount}.blob.core.windows.net");
+
+                    if (!String.IsNullOrEmpty(this.StorageAuthentication))
+                    {
+                        client = new BlobServiceClient(serviceUri, new StorageSharedKeyCredential(this.StorageAccount, this.StorageAuthentication));
+                    }
+                    else if (!String.IsNullOrEmpty(this.StorageSasToken))
+                    {
+                        client = new BlobServiceClient(serviceUri, new AzureSasCredential(this.StorageSasToken.TrimStart('?')));
+                    }
+                    else if (this.StorageUseAzureCredential)
+                    {
+                        client = new BlobServiceClient(serviceUri, new DefaultAzureCredential());
+                    }
+                    else
+                    {
+                        this.Log.LogError("No authentication provided for storage account: {0}. Specify a shared key, SAS token, connection string or enable Azure credential authentication.", this.StorageAccount);
+                    }
+                }
+            }
+            catch (Exception e) when (e is FormatException || e is ArgumentException || e is UriFormatException)
+            {
+                this.Log.LogError("Invalid storage connection information: {0}", e.Message);
+                client = null;
+            }
+
+            return client != null;
         }
     }
 }

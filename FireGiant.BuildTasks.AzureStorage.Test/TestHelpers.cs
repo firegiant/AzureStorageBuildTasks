@@ -10,9 +10,11 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Threading.Tasks;
-using Microsoft.WindowsAzure.Storage;
+using Azure.Storage.Blobs;
+using Xunit;
+
+// Tests share an Azurite account and can delete each other's containers if run in parallel.
+[assembly: CollectionBehavior(CollectionBehavior.CollectionPerAssembly)]
 
 namespace FireGiant.BuildTasks.AzureStorage.Test
 {
@@ -20,36 +22,30 @@ namespace FireGiant.BuildTasks.AzureStorage.Test
     {
         public static string RootPath(string additional = null)
         {
-            return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().CodeBase.Substring(8)), additional ?? String.Empty);
+            return Path.Combine(AppContext.BaseDirectory, additional ?? String.Empty);
         }
 
         public static void EnsureNoContainers()
         {
-            var account = CloudStorageAccount.Parse("UseDevelopmentStorage=true");
-            var client = account.CreateCloudBlobClient();
+            var client = new BlobServiceClient("UseDevelopmentStorage=true");
 
-            var deletes = client.ListContainers().Select(c => c.DeleteAsync()).ToArray();
-            Task.WaitAll(deletes);
+            foreach (var container in client.GetBlobContainers().ToList())
+            {
+                client.DeleteBlobContainer(container.Name);
+            }
         }
 
         public static void EnsureOneContainerAsManyBlobs(string containerName, params string[] blobNames)
         {
-            var account = CloudStorageAccount.Parse("UseDevelopmentStorage=true");
-            var client = account.CreateCloudBlobClient();
+            EnsureNoContainers();
 
-            var deletes = client.ListContainers().Select(c => c.DeleteAsync()).ToArray();
-            Task.WaitAll(deletes);
+            var client = new BlobServiceClient("UseDevelopmentStorage=true");
+            var container = client.CreateBlobContainer(containerName).Value;
 
-            var container = client.GetContainerReference(containerName);
-            container.Create();
-
-            var uploads = blobNames.Select(n =>
+            foreach (var name in blobNames)
             {
-                var blob = container.GetBlockBlobReference(n);
-                return blob.UploadFromByteArrayAsync(new byte[] { 1, 2, 3, 4, }, 0, 4);
-            }).ToArray();
-
-            Task.WaitAll(uploads);
+                container.UploadBlob(name, new BinaryData(new byte[] { 1, 2, 3, 4 }));
+            }
         }
     }
 }

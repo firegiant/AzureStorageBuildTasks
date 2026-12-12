@@ -8,69 +8,55 @@
 //---------------------------------------------------------------------------
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.Build.Framework;
-using Microsoft.WindowsAzure.Storage;
-using Microsoft.WindowsAzure.Storage.Blob;
-using Tasks = System.Threading.Tasks;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
     /// <summary>
-    /// Task to upload blobs to Azure storage account.
+    /// Uploads local files to a blob container, overwriting existing blobs with the same names.
     /// </summary>
     public class UploadBlobs : BaseStorageTask
     {
         /// <summary>
-        /// Blobs to upload.
+        /// Local file paths. Set <c>BlobName</c> metadata to override the default file name.
         /// </summary>
         [Required]
         public ITaskItem[] Blobs { get; set; }
 
         /// <summary>
-        /// Container to upload blobs to.
+        /// Destination container. The task creates it if needed.
         /// </summary>
         [Required]
         public string Container { get; set; }
 
         /// <summary>
-        /// Indicates whether the container should be marked public.
+        /// Enables anonymous read access to blobs. When false, the task leaves the access policy as is.
         /// </summary>
         public bool Public { get; set; }
 
         /// <summary>
-        /// Blobs uploaded to storage account.
+        /// Uploaded blob URLs with container and path metadata.
         /// </summary>
         [Output]
         public ITaskItem[] Uploaded { get; set; }
 
-        /// <summary>
-        /// Executes the uploaded of the provided blobs.
-        /// </summary>
-        /// <returns>True if the blobs were uploaded.</returns>
-        public override bool Execute()
+        /// <inheritdoc />
+        protected override async Task<bool> ExecuteAsync(BlobServiceClient client)
         {
-            CloudStorageAccount account;
-            if (!base.TryConnect(out account))
-            {
-                return false;
-            }
-
-            var client = account.CreateCloudBlobClient();
-
-            var container = client.GetContainerReference(this.Container.ToLowerInvariant());
-            container.CreateIfNotExists();
+            var container = client.GetBlobContainerClient(this.Container.ToLowerInvariant());
+            await container.CreateIfNotExistsAsync(cancellationToken: this.CancellationToken).ConfigureAwait(false);
 
             if (this.Public)
             {
-                container.SetPermissions(new BlobContainerPermissions() { PublicAccess = BlobContainerPublicAccessType.Blob });
+                await container.SetAccessPolicyAsync(PublicAccessType.Blob, cancellationToken: this.CancellationToken).ConfigureAwait(false);
             }
 
-            var uploads = new List<UploadBlobTask>();
-
-            foreach (var blobItem in this.Blobs)
+            var uploads = this.Blobs.Select(async blobItem =>
             {
                 var blobName = blobItem.GetMetadata("BlobName");
 
@@ -81,30 +67,14 @@ namespace FireGiant.BuildTasks.AzureStorage
 
                 blobName = blobName.ToLowerInvariant().Replace('\\', '/');
 
-                var upload = new UploadBlobTask();
-                upload.Blob = container.GetBlockBlobReference(blobName);
-                upload.Task = upload.Blob.UploadFromFileAsync(blobItem.ItemSpec, FileMode.Open);
+                var blob = container.GetBlobClient(blobName);
+                await blob.UploadAsync(blobItem.ItemSpec, overwrite: true, cancellationToken: this.CancellationToken).ConfigureAwait(false);
 
-                uploads.Add(upload);
-            }
+                return (ITaskItem)new BlobTaskItem(blob.Uri, container.Name);
+            }).ToList();
 
-            Tasks.Task.WaitAll(uploads.Select(u => u.Task).ToArray());
-
-            this.Uploaded = uploads.Select(u => this.CreateTaskItemFromBlob(u.Blob)).ToArray();
+            this.Uploaded = await Task.WhenAll(uploads).ConfigureAwait(false);
             return true;
-        }
-
-        private ITaskItem CreateTaskItemFromBlob(CloudBlockBlob blob)
-        {
-            var taskItem = new BlobTaskItem(blob.Uri, blob.Container.Name);
-            return taskItem;
-        }
-
-        private class UploadBlobTask
-        {
-            public CloudBlockBlob Blob { get; set; }
-
-            public Tasks.Task Task { get; set; }
         }
     }
 }

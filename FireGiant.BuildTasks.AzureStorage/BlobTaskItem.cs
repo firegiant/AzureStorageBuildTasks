@@ -16,17 +16,17 @@ using Microsoft.Build.Framework;
 namespace FireGiant.BuildTasks.AzureStorage
 {
     /// <summary>
-    /// Custom task item that provides the appropriate metadata for Azure storage blobs.
+    /// MSBuild item whose identity is a blob URL and whose metadata describes its container and path.
     /// </summary>
     public class BlobTaskItem : MarshalByRefObject, ITaskItem
     {
         private Dictionary<string, string> metadata = new Dictionary<string, string>();
 
         /// <summary>
-        /// Creates a new blob task item.
+        /// Creates an item with metadata derived from the blob URL and container name.
         /// </summary>
         /// <param name="uri">Full URL to the blob in the Azure storage account.</param>
-        /// <param name="container">Container the blob is a member of.</param>
+        /// <param name="container">Name of the blob's container.</param>
         public BlobTaskItem(Uri uri, string container)
         {
             var absolutePath = uri.AbsolutePath;
@@ -57,10 +57,7 @@ namespace FireGiant.BuildTasks.AzureStorage
 
         public string GetMetadata(string metadataName)
         {
-            var value = String.Empty;
-
-            this.metadata.TryGetValue(metadataName, out value);
-            return value;
+            return this.metadata.TryGetValue(metadataName, out var value) ? value : String.Empty;
         }
 
         public string ItemSpec { get; set; }

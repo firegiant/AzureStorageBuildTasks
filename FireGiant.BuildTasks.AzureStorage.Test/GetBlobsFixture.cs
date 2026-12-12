@@ -19,7 +19,7 @@ namespace FireGiant.BuildTasks.AzureStorage.Test
         {
             TestHelpers.EnsureOneContainerAsManyBlobs("test", "testblob.data");
 
-            var task = new GetBlobs() { StorageEmulator = true };
+            var task = new GetBlobs() { StorageEmulator = true, BuildEngine = new MockBuildEngine() };
             var result = task.Execute();
 
             Assert.True(result);

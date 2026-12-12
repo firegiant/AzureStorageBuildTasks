@@ -1,119 +1,56 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{1582F74F-7BA3-4B8F-8112-C8A0F2AEAC40}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <AppDesignerFolder>Properties</AppDesignerFolder>
-    <RootNamespace>FireGiant.BuildTasks.AzureStorage</RootNamespace>
-    <AssemblyName>FireGiant.BuildTasks.AzureStorage</AssemblyName>
-    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
-    <FileAlignment>512</FileAlignment>
-    <TargetFrameworkProfile />
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\tools\</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <Version>2.0.0</Version>
+    <Company>FireGiant</Company>
+    <Authors>FireGiant</Authors>
+    <Copyright>Copyright (c) 2014-2026, FireGiant</Copyright>
+    <Description>MSBuild Tasks to interact with Azure storage accounts.</Description>
+
+    <!-- MSBuild tasks need every dependency next to the task assembly. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <DebugType>pdbonly</DebugType>
-    <Optimize>true</Optimize>
-    <OutputPath>bin\Release\tools\</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
+
+  <PropertyGroup>
+    <PackageId>FireGiant.BuildTasks.AzureStorage</PackageId>
+    <Title>FireGiant Azure Storage MSBuild Tasks</Title>
+    <PackageTags>azure storage msbuild</PackageTags>
+    <PackageProjectUrl>https://github.com/firegiant/AzureStorageBuildTasks</PackageProjectUrl>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>v2.0: Moved to Azure.Storage.Blobs v12, added .NET (dotnet build) support, connection string, SAS and Entra ID (DefaultAzureCredential) authentication.</PackageReleaseNotes>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoPackageAnalysis>true</NoPackageAnalysis>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_AddTaskAssembliesToPackage</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
+
   <ItemGroup>
-    <Compile Include="BaseStorageTask.cs" />
-    <Compile Include="DownloadBlobs.cs" />
-    <Compile Include="UploadBlobs.cs" />
-    <Compile Include="GetBlobs.cs" />
-    <Compile Include="GetContainers.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="BlobTaskItem.cs" />
+    <PackageReference Include="Microsoft.Build.Framework" Version="17.14.28" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.14.28" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
+
   <ItemGroup>
-    <Content Include="FireGiant.BuildTasks.AzureStorage.targets">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      <SubType>Designer</SubType>
-    </Content>
-    <None Include="FireGiant.BuildTasks.AzureStorage.nuspec">
-      <SubType>Designer</SubType>
-    </None>
-    <None Include="packages.config" />
+    <None Include="FireGiant.BuildTasks.AzureStorage.targets" Pack="true" PackagePath="build\" />
+    <None Include="..\LICENSE.txt" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
-  <ItemGroup>
-    <Reference Include="Microsoft.Build.Framework" />
-    <Reference Include="Microsoft.Build.Utilities.v4.0" />
-    <Reference Include="Microsoft.Data.Edm, Version=5.6.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <HintPath>..\packages\Microsoft.Data.Edm.5.6.0\lib\net40\Microsoft.Data.Edm.dll</HintPath>
-    </Reference>
-    <Reference Include="Microsoft.Data.OData, Version=5.6.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <HintPath>..\packages\Microsoft.Data.OData.5.6.0\lib\net40\Microsoft.Data.OData.dll</HintPath>
-    </Reference>
-    <Reference Include="Microsoft.Data.Services.Client, Version=5.6.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <HintPath>..\packages\Microsoft.Data.Services.Client.5.6.0\lib\net40\Microsoft.Data.Services.Client.dll</HintPath>
-    </Reference>
-    <Reference Include="Microsoft.WindowsAzure.Configuration">
-      <HintPath>..\packages\Microsoft.WindowsAzure.ConfigurationManager.1.8.0.0\lib\net35-full\Microsoft.WindowsAzure.Configuration.dll</HintPath>
-    </Reference>
-    <Reference Include="Microsoft.WindowsAzure.Storage, Version=2.1.0.4, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\packages\WindowsAzure.Storage.2.1.0.4\lib\net40\Microsoft.WindowsAzure.Storage.dll</HintPath>
-    </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>..\packages\Newtonsoft.Json.5.0.8\lib\net40\Newtonsoft.Json.dll</HintPath>
-    </Reference>
-    <Reference Include="System" />
-    <Reference Include="System.Core" />
-    <Reference Include="System.Data.Services.Client" />
-    <Reference Include="System.Spatial, Version=5.6.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Spatial.5.6.0\lib\net40\System.Spatial.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.Data" />
-    <Reference Include="System.Xml" />
-  </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <!--
-    Build the Nuget package after the build.
-  -->
-  <Target Name="AfterBuild" DependsOnTargets="_GatherAfterBuildInputsOutputs" Inputs="@(AfterBuildInput)" Outputs="@(AfterBuildOutput)">
-    <MakeDir Directories="$(OutputPath)package" />
-    <Exec Command="nuget.exe pack FireGiant.BuildTasks.AzureStorage.nuspec -Properties Configuration=$(Configuration) -NoPackageAnalysis -OutputDirectory $(OutputPath)package" />
+
+  <Target Name="_AddTaskAssembliesToPackage">
     <ItemGroup>
-      <NugetPackage Include="$(OutputPath)package\FireGiant.BuildTasks.AzureStorage.*.nupkg" />
+      <_TaskPackageFile Include="$(OutputPath)**\*.dll;$(OutputPath)*.deps.json" />
+      <TfmSpecificPackageFile Include="@(_TaskPackageFile)" PackagePath="tasks\$(TargetFramework)\%(RecursiveDir)" />
     </ItemGroup>
   </Target>
-  <Target Name="AfterClean">
-    <RemoveDir Directories="$(OutputPath)package" />
-  </Target>
-  <Target Name="_GatherAfterBuildInputsOutputs">
-    <ItemGroup>
-      <AfterBuildInput Include="FireGiant.BuildTasks.AzureStorage.nuspec" />
-      <AfterBuildInput Include="$(OutputPath)*.dll" />
-      <AfterBuildInput Include="$(OutputPath)*.targets" />
-      <AfterBuildOutput Include="$(OutputPath)package" />
-      <AfterBuildOutput Include="$(OutputPath)package\FireGiant.BuildTasks.AzureStorage.*.nupkg" />
-    </ItemGroup>
-  </Target>
-  <!--
-    Publish package targets.
-  -->
-  <Target Name="PublishPackage" DependsOnTargets="_OnlyPublishReleaseBuild;Build">
-    <Exec Command="nuget.exe push @(NugetPackage) $(PublishApiKey)" />
-  </Target>
-  <Target Name="_OnlyPublishReleaseBuild" Condition=" '$(Configuration)'!='Release' ">
-    <Error Text="Only publish the release build." />
-  </Target>
+
 </Project>

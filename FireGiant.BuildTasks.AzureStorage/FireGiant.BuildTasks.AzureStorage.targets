@@ -7,43 +7,70 @@
     LICENSE.txt at the root directory of the distribution.
   </copyright>
 -->
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <UsingTask TaskName="GetBlobs" AssemblyFile="..\tools\FireGiant.BuildTasks.AzureStorage.dll" />
-  <UsingTask TaskName="GetContainers" AssemblyFile="..\tools\FireGiant.BuildTasks.AzureStorage.dll" />
-  <UsingTask TaskName="DownloadBlobs" AssemblyFile="..\tools\FireGiant.BuildTasks.AzureStorage.dll" />
-  <UsingTask TaskName="UploadBlobs" AssemblyFile="..\tools\FireGiant.BuildTasks.AzureStorage.dll" />
+<Project>
+  <PropertyGroup>
+    <FireGiantAzureStorageTasksAssembly Condition=" '$(FireGiantAzureStorageTasksAssembly)' == '' ">$(MSBuildThisFileDirectory)..\tasks\net10.0\FireGiant.BuildTasks.AzureStorage.dll</FireGiantAzureStorageTasksAssembly>
 
-  <Target Name="GetBlobs">
+    <_FireGiantAzureStorageTaskFactory Condition=" '$(MSBuildRuntimeType)' == 'Full' ">TaskHostFactory</_FireGiantAzureStorageTaskFactory>
+    <_FireGiantAzureStorageTasksSupported>true</_FireGiantAzureStorageTasksSupported>
+    <_FireGiantAzureStorageTasksSupported Condition=" '$(MSBuildRuntimeType)' == 'Full' and $([MSBuild]::VersionLessThan('$(MSBuildVersion)', '18.0')) ">false</_FireGiantAzureStorageTasksSupported>
+  </PropertyGroup>
+
+  <UsingTask TaskName="FireGiant.BuildTasks.AzureStorage.GetBlobs" AssemblyFile="$(FireGiantAzureStorageTasksAssembly)" Runtime="NET" TaskFactory="$(_FireGiantAzureStorageTaskFactory)" />
+  <UsingTask TaskName="FireGiant.BuildTasks.AzureStorage.GetContainers" AssemblyFile="$(FireGiantAzureStorageTasksAssembly)" Runtime="NET" TaskFactory="$(_FireGiantAzureStorageTaskFactory)" />
+  <UsingTask TaskName="FireGiant.BuildTasks.AzureStorage.DownloadBlobs" AssemblyFile="$(FireGiantAzureStorageTasksAssembly)" Runtime="NET" TaskFactory="$(_FireGiantAzureStorageTaskFactory)" />
+  <UsingTask TaskName="FireGiant.BuildTasks.AzureStorage.UploadBlobs" AssemblyFile="$(FireGiantAzureStorageTasksAssembly)" Runtime="NET" TaskFactory="$(_FireGiantAzureStorageTaskFactory)" />
+
+  <Target Name="_FireGiantAzureStorageCheckSupported" Condition=" '$(_FireGiantAzureStorageTasksSupported)' != 'true' ">
+    <Error Text="FireGiant.BuildTasks.AzureStorage requires MSBuild 18 (Visual Studio 2026) or newer, or the .NET 10 SDK (dotnet build). This is MSBuild $(MSBuildVersion). Use FireGiant.BuildTasks.AzureStorage v1.x with older versions of Visual Studio." />
+  </Target>
+
+  <Target Name="GetBlobs" DependsOnTargets="_FireGiantAzureStorageCheckSupported">
     <GetBlobs StorageAccount="$(StorageAccount)"
               StorageAuthentication="$(StorageAuthentication)"
+              StorageSasToken="$(StorageSasToken)"
+              StorageConnectionString="$(StorageConnectionString)"
+              StorageUseAzureCredential="$(StorageUseAzureCredential)"
               StorageEmulator="$(StorageUseEmulator)"
               Containers="@(Container)">
       <Output TaskParameter="Blobs" ItemName="Blob" />
     </GetBlobs>
   </Target>
 
-  <Target Name="GetContainers">
+  <Target Name="GetContainers" DependsOnTargets="_FireGiantAzureStorageCheckSupported">
     <GetContainers StorageAccount="$(StorageAccount)"
                    StorageAuthentication="$(StorageAuthentication)"
+                   StorageSasToken="$(StorageSasToken)"
+                   StorageConnectionString="$(StorageConnectionString)"
+                   StorageUseAzureCredential="$(StorageUseAzureCredential)"
                    StorageEmulator="$(StorageUseEmulator)">
       <Output TaskParameter="Containers" ItemName="Container" />
     </GetContainers>
   </Target>
 
-  <Target Name="DowloadBlobs">
+  <Target Name="DownloadBlobs" DependsOnTargets="_FireGiantAzureStorageCheckSupported">
     <DownloadBlobs StorageAccount="$(StorageAccount)"
-                 StorageAuthentication="$(StorageAuthentication)"
-                 StorageEmulator="$(StorageUseEmulator)"
-                 Container="$(DownloadContainer)"
-                 Folder="$(DownloadFolder)"
-                 Blobs="@(DownloadBlob)">
+                   StorageAuthentication="$(StorageAuthentication)"
+                   StorageSasToken="$(StorageSasToken)"
+                   StorageConnectionString="$(StorageConnectionString)"
+                   StorageUseAzureCredential="$(StorageUseAzureCredential)"
+                   StorageEmulator="$(StorageUseEmulator)"
+                   Container="$(DownloadContainer)"
+                   Folder="$(DownloadFolder)"
+                   Blobs="@(DownloadBlob)">
       <Output TaskParameter="Downloaded" ItemName="DownloadedBlob" />
     </DownloadBlobs>
   </Target>
 
-  <Target Name="UploadBlobs">
+  <!-- Misspelled name from v1.x kept for compatibility. -->
+  <Target Name="DowloadBlobs" DependsOnTargets="DownloadBlobs" />
+
+  <Target Name="UploadBlobs" DependsOnTargets="_FireGiantAzureStorageCheckSupported">
     <UploadBlobs StorageAccount="$(StorageAccount)"
                  StorageAuthentication="$(StorageAuthentication)"
+                 StorageSasToken="$(StorageSasToken)"
+                 StorageConnectionString="$(StorageConnectionString)"
+                 StorageUseAzureCredential="$(StorageUseAzureCredential)"
                  StorageEmulator="$(StorageUseEmulator)"
                  Container="$(UploadContainer)"
                  Public="$(MakeUploadContainerPublic)"
