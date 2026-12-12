@@ -9,66 +9,56 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Azure.Storage.Blobs;
 using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-using Microsoft.WindowsAzure.Storage;
-using Microsoft.WindowsAzure.Storage.Blob;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
     /// <summary>
-    /// Task to get the blobs in an Azure storage account.
+    /// Lists blobs in an Azure storage account.
     /// </summary>
     public class GetBlobs : BaseStorageTask
     {
         /// <summary>
-        /// Optional set of containers to narrow the query for blobs.
+        /// Container names to search. Omit this input to search every container in the account.
         /// </summary>
         public ITaskItem[] Containers { get; set; }
 
         /// <summary>
-        /// Blobs found in the Azure storage account.
+        /// Blob URLs with container and path metadata.
         /// </summary>
         [Output]
         public ITaskItem[] Blobs { get; private set; }
 
-        /// <summary>
-        /// Executes the query for all the blobs in the Azure storage account.
-        /// </summary>
-        /// <returns>True if the blobs were queried.</returns>
-        public override bool Execute()
-        {
-            CloudStorageAccount account;
-            if (!base.TryConnect(out account))
-            {
-                return false;
-            }
-
-            CloudBlobClient client = account.CreateCloudBlobClient();
-
-            var blobs = this.GetBlobsFilteredByContainers(client);
-            this.Blobs = blobs.Select(b => CreateTaskItemFromBlobItem(b)).ToArray();
-
-            return true;
-        }
-
-        private IEnumerable<IListBlobItem> GetBlobsFilteredByContainers(CloudBlobClient client)
+        /// <inheritdoc />
+        protected override Task<bool> ExecuteAsync(BlobServiceClient client)
         {
             var containerNames = this.Containers == null ? null :
                 new HashSet<string>(this.Containers.Select(c => c.ItemSpec.ToLowerInvariant())
                                                    .Where(n => !String.IsNullOrEmpty(n)));
 
-            return client.ListContainers()
-                         .Where(c => containerNames == null || containerNames.Contains(c.Name))
-                         .SelectMany(c => c.ListBlobs(null, true));
-        }
+            var blobs = new List<ITaskItem>();
 
-        private ITaskItem CreateTaskItemFromBlobItem(IListBlobItem b)
-        {
-            ITaskItem taskItem = new BlobTaskItem(b.Uri, b.Container.Name);
-            return taskItem;
+            foreach (var containerItem in client.GetBlobContainers(cancellationToken: this.CancellationToken))
+            {
+                if (containerNames != null && !containerNames.Contains(containerItem.Name))
+                {
+                    continue;
+                }
+
+                var container = client.GetBlobContainerClient(containerItem.Name);
+
+                foreach (var blobItem in container.GetBlobs(cancellationToken: this.CancellationToken))
+                {
+                    var blob = container.GetBlobClient(blobItem.Name);
+                    blobs.Add(new BlobTaskItem(blob.Uri, container.Name));
+                }
+            }
+
+            this.Blobs = blobs.ToArray();
+            return Task.FromResult(true);
         }
     }
 }

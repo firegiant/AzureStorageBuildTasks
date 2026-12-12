@@ -24,9 +24,9 @@ namespace FireGiant.BuildTasks.AzureStorage.Test
             TestHelpers.EnsureNoContainers();
 
             var root = TestHelpers.RootPath();
-            var blob = new TaskItem(Path.Combine(root, @"TestData\upload.txt"));
+            var blob = new TaskItem(Path.Combine(root, "TestData", "upload.txt"));
 
-            var task = new UploadBlobs() { Blobs = new TaskItem[] { blob }, Container = TestContainerName, StorageEmulator = true };
+            var task = new UploadBlobs() { Blobs = new TaskItem[] { blob }, Container = TestContainerName, StorageEmulator = true, BuildEngine = new MockBuildEngine() };
             var result = task.Execute();
 
             Assert.True(result);
@@ -47,10 +47,10 @@ namespace FireGiant.BuildTasks.AzureStorage.Test
             TestHelpers.EnsureNoContainers();
 
             var root = TestHelpers.RootPath();
-            var blob = new TaskItem(Path.Combine(root, @"TestData\upload.txt"));
+            var blob = new TaskItem(Path.Combine(root, "TestData", "upload.txt"));
             blob.SetMetadata("BlobName", @"very\nested\renamed_upload.txt");
 
-            var task = new UploadBlobs() { Blobs = new TaskItem[] { blob }, Container = TestContainerName, StorageEmulator = true };
+            var task = new UploadBlobs() { Blobs = new TaskItem[] { blob }, Container = TestContainerName, StorageEmulator = true, BuildEngine = new MockBuildEngine() };
             var result = task.Execute();
 
             Assert.True(result);
@@ -72,11 +72,11 @@ namespace FireGiant.BuildTasks.AzureStorage.Test
 
             var root = TestHelpers.RootPath();
             var blobs = new[] {
-                new TaskItem(Path.Combine(root, @"TestData\upload.txt")),
-                new TaskItem(Path.Combine(root, @"TestData\upload2.txt")),
+                new TaskItem(Path.Combine(root, "TestData", "upload.txt")),
+                new TaskItem(Path.Combine(root, "TestData", "upload2.txt")),
             };
 
-            var task = new UploadBlobs() { Blobs = blobs , Container = TestContainerName, Public = true, StorageEmulator= true };
+            var task = new UploadBlobs() { Blobs = blobs , Container = TestContainerName, Public = true, StorageEmulator = true, BuildEngine = new MockBuildEngine() };
             var result = task.Execute();
 
             Assert.True(result);

@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Start Azurite, extract the .nupkg, then run either command from this directory.
+
+    dotnet msbuild integration.msbuild -t:Test -p:PackageFolder=<extracted-nupkg-folder>
+    MSBuild.exe integration.msbuild -t:Test -p:PackageFolder=<extracted-nupkg-folder>
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="$(PackageFolder)\build\FireGiant.BuildTasks.AzureStorage.targets" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+
+    <StorageAccount>put-storage-account-name-here-and-set-StorageUseEmulator-false</StorageAccount>
+    <StorageAuthentication>put-storage-authentication-key-here-and-set-StorageUseEmulator-false</StorageAuthentication>
+    <StorageUseEmulator>true</StorageUseEmulator>
+
+    <UploadContainer>test-uploads</UploadContainer>
+    <DownloadContainer>test-uploads</DownloadContainer>
+    <DownloadFolder>$(MSBuildThisFileDirectory)test_results\$(MSBuildRuntimeType)\</DownloadFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <UploadBlob Include="TestData\upload.txt" />
+    <UploadBlob Include="TestData\upload2.txt">
+      <BlobName>nested\upload2_renamed.txt</BlobName>
+    </UploadBlob>
+  </ItemGroup>
+
+  <Target Name="Test" DependsOnTargets="TestUploadBlobs;TestGetContainers;TestGetBlobs;TestDownloadBlobs" />
+
+  <Target Name="TestGetBlobs"
+          DependsOnTargets="GetBlobs">
+    <Message Importance="high" Text="Found blob: %(Blob.Identity) in container: %(Blob.Container)" />
+  </Target>
+
+  <Target Name="TestGetContainers"
+          DependsOnTargets="GetContainers">
+    <Message Importance="high" Text="Found containers: @(Container)" />
+  </Target>
+
+  <Target Name="TestUploadBlobs"
+          DependsOnTargets="UploadBlobs">
+    <Message Importance="high" Text="Uploaded blob: %(UploadedBlob.Identity) to container: %(UploadedBlob.Container)" />
+  </Target>
+
+  <Target Name="TestDownloadBlobs"
+          DependsOnTargets="DownloadBlobs">
+    <Message Importance="high" Text="Downloaded blob: %(DownloadedBlob.Blob) to: %(DownloadedBlob.Identity)" />
+    <Error Condition=" !Exists('%(DownloadedBlob.Identity)') " Text="Downloaded file missing: %(DownloadedBlob.Identity)" />
+  </Target>
+</Project>

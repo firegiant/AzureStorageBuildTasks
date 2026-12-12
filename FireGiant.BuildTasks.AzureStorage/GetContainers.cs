@@ -7,47 +7,37 @@
 // </copyright>
 //---------------------------------------------------------------------------
 
-using System.Linq;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Azure.Storage.Blobs;
 using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-using Microsoft.WindowsAzure.Storage;
-using Microsoft.WindowsAzure.Storage.Blob;
+using TaskItem = Microsoft.Build.Utilities.TaskItem;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
     /// <summary>
-    /// Task to get the containers in an Azure storage account.
+    /// Lists containers in an Azure storage account.
     /// </summary>
     public class GetContainers : BaseStorageTask
     {
         /// <summary>
-        /// Containers found in the Azure storage account.
+        /// Container names.
         /// </summary>
         [Output]
         public ITaskItem[] Containers { get; private set; }
 
-        /// <summary>
-        /// Executes the query for all the containers in the Azure storage account.
-        /// </summary>
-        /// <returns>True if the containers were queried</returns>
-        public override bool Execute()
+        /// <inheritdoc />
+        protected override Task<bool> ExecuteAsync(BlobServiceClient client)
         {
-            CloudStorageAccount account;
-            if (!base.TryConnect(out account))
+            var containers = new List<ITaskItem>();
+
+            foreach (var container in client.GetBlobContainers(cancellationToken: this.CancellationToken))
             {
-                return false;
+                containers.Add(new TaskItem(container.Name));
             }
 
-            CloudBlobClient client = account.CreateCloudBlobClient();
-            this.Containers = client.ListContainers().Select(c => this.CreateTaskItemFromBlobContainer(c)).ToArray();
-
-            return true;
-        }
-
-        private TaskItem CreateTaskItemFromBlobContainer(CloudBlobContainer container)
-        {
-            TaskItem taskItem = new TaskItem(container.Name);
-            return taskItem;
+            this.Containers = containers.ToArray();
+            return Task.FromResult(true);
         }
     }
 }

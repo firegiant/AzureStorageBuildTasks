@@ -11,121 +11,110 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Azure.Storage.Blobs;
 using Microsoft.Build.Framework;
-using Microsoft.Build.Utilities;
-using Microsoft.WindowsAzure.Storage;
-using Microsoft.WindowsAzure.Storage.Blob;
-using Tasks = System.Threading.Tasks;
+using TaskItem = Microsoft.Build.Utilities.TaskItem;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
     /// <summary>
-    /// Task to download blobs to Azure storage account.
+    /// Downloads blobs to local files.
     /// </summary>
     public class DownloadBlobs : BaseStorageTask
     {
         /// <summary>
-        /// Blobs to download. If this is empty, all blobs in the container are downloaded.
+        /// Blob names or full URLs, including URLs returned by <see cref="GetBlobs"/>.
+        /// Omit this input to download the entire container.
         /// </summary>
         public ITaskItem[] Blobs { get; set; }
 
-        /// <summary>
-        /// Container to download blobs from.
-        /// </summary>
         [Required]
         public string Container { get; set; }
 
         /// <summary>
-        /// Folder where blobs are downloaded by default.
+        /// Base folder for downloads. By default, each file path follows its blob name.
+        /// Set the item's <c>LocalPath</c> metadata to override that path.
         /// </summary>
         public string Folder { get; set; }
 
         /// <summary>
-        /// Blobs downloaded to storage account.
+        /// Local file paths with <c>Blob</c>, <c>BlobUrl</c>, and <c>Container</c> metadata.
         /// </summary>
         [Output]
         public ITaskItem[] Downloaded { get; set; }
 
-        /// <summary>
-        /// Executes the download of the provided blobs.
-        /// </summary>
-        /// <returns>True if the blobs were downloaded.</returns>
-        public override bool Execute()
+        /// <inheritdoc />
+        protected override async Task<bool> ExecuteAsync(BlobServiceClient client)
         {
-            CloudStorageAccount account;
-            if (!base.TryConnect(out account))
+            var specifiedBlobs = this.Blobs != null && this.Blobs.Length > 0;
+
+            var container = client.GetBlobContainerClient(this.Container.ToLowerInvariant());
+
+            if (!await container.ExistsAsync(this.CancellationToken).ConfigureAwait(false))
             {
-                return false;
+                if (specifiedBlobs)
+                {
+                    this.Log.LogError("Cannot download blobs because container does not exist: {0}", container.Name);
+                    return false;
+                }
+
+                this.Downloaded = Array.Empty<ITaskItem>();
+                return true;
             }
 
-            var client = account.CreateCloudBlobClient();
+            var requests = new List<(string BlobName, string LocalPath)>();
 
-            var container = client.GetContainerReference(this.Container.ToLowerInvariant());
-
-            if (!container.Exists())
+            if (specifiedBlobs)
             {
-                // If the container does not exist, it's only okay if no blobs were specified.
-                return this.Blobs == null || !this.Blobs.Any();
-            }
-
-            IEnumerable<ITaskItem> blobs;
-            if (this.Blobs == null || !this.Blobs.Any())
-            {
-                var list = container.ListBlobs(useFlatBlobListing: true);
-
-                blobs = list.Select(b => this.CreateBlobTaskItemFromBlobName(container, b.Uri.AbsoluteUri));
+                foreach (var item in this.Blobs)
+                {
+                    requests.Add((GetBlobName(item.ItemSpec), item.GetMetadata("LocalPath")));
+                }
             }
             else
             {
-                blobs = this.Blobs.Select(b => this.CreateBlobTaskItemFromBlobName(container, b.ItemSpec));
+                foreach (var blobItem in container.GetBlobs(cancellationToken: this.CancellationToken))
+                {
+                    requests.Add((blobItem.Name, null));
+                }
             }
 
-            var downloads = new List<DownloadBlobTask>();
-            foreach (var blobItem in blobs)
+            var downloads = requests.Select(async request =>
             {
-                var blobFolder = blobItem.GetMetadata("RelativeDir");
-
-                var blobName = String.IsNullOrEmpty(blobFolder) ? Path.GetFileName(blobItem.ItemSpec) : String.Concat(blobFolder, "/", Path.GetFileName(blobItem.ItemSpec));
-
-                var fileName = blobItem.GetMetadata("LocalPath");
-
-                if (String.IsNullOrEmpty(fileName))
-                {
-                    fileName = blobName.Replace('/', '\\');
-                }
+                var fileName = String.IsNullOrEmpty(request.LocalPath) ? request.BlobName.Replace('/', Path.DirectorySeparatorChar) : request.LocalPath;
 
                 var path = Path.Combine(this.Folder ?? String.Empty, fileName);
 
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var directory = Path.GetDirectoryName(path);
+                if (!String.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
 
-                var blob = container.GetBlockBlobReference(blobName);
+                var blob = container.GetBlobClient(request.BlobName);
+                await blob.DownloadToAsync(path, this.CancellationToken).ConfigureAwait(false);
 
-                var download = new DownloadBlobTask();
-                download.File = new TaskItem(path, new Dictionary<string, string>() { { "Blob", blob.Name }, { "BlobUrl", blob.Uri.AbsoluteUri }, { "Container", blob.Container.Name } });
-                download.Task = blob.DownloadToFileAsync(path, FileMode.Create);
+                return (ITaskItem)new TaskItem(path, new Dictionary<string, string>
+                {
+                    { "Blob", blob.Name },
+                    { "BlobUrl", blob.Uri.AbsoluteUri },
+                    { "Container", container.Name },
+                });
+            }).ToList();
 
-                downloads.Add(download);
-            }
-
-            Tasks.Task.WaitAll(downloads.Select(u => u.Task).ToArray());
-
-            this.Downloaded = downloads.Select(u => u.File).ToArray();
+            this.Downloaded = await Task.WhenAll(downloads).ConfigureAwait(false);
             return true;
         }
 
-        private ITaskItem CreateBlobTaskItemFromBlobName(CloudBlobContainer container, string blobUri)
+        private static string GetBlobName(string blob)
         {
-            var blob = container.GetBlockBlobReference(blobUri);
+            if (Uri.TryCreate(blob, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            {
+                return new BlobUriBuilder(uri).BlobName;
+            }
 
-            var taskItem = new BlobTaskItem(blob.Uri, blob.Container.Name);
-            return taskItem;
-        }
-
-        private class DownloadBlobTask
-        {
-            public ITaskItem File { get; set; }
-
-            public Tasks.Task Task { get; set; }
+            return blob.Replace('\\', '/');
         }
     }
 }
