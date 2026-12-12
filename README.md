@@ -55,6 +55,8 @@ Connection settings - see [Authentication](#authentication).
 
 `@(Container)` - optional Azure storage containers to get blobs from. If no containers are provided, blobs from all containers in the storage account are returned.
 
+`$(BlobDirectory)` - optional virtual directory within each container, such as `builds/1.0`. Only blobs in that directory and its subdirectories are returned. The storage service does the filtering, so this stays fast on large containers.
+
 Outputs:
 
 `@(Blob)` - full URL to blobs found in the storage account.

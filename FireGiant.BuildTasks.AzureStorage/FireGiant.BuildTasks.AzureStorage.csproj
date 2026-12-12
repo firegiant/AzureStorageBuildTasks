@@ -13,7 +13,7 @@
     <Copyright>Copyright (c) 2014-2026, FireGiant</Copyright>
     <Description>MSBuild Tasks to interact with Azure storage accounts.</Description>
 
-    <!-- MSBuild tasks need every dependency next to the task assembly. -->
+    <!-- Copy runtime dependencies to the output directory so _AddTaskAssembliesToPackage can include them. -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>true</GenerateDependencyFile>
   </PropertyGroup>
