@@ -12,19 +12,23 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.Build.Framework;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
-    /// <summary>
-    /// Lists blobs in an Azure storage account.
-    /// </summary>
     public class GetBlobs : BaseStorageTask
     {
         /// <summary>
         /// Container names to search. Omit this input to search every container in the account.
         /// </summary>
         public ITaskItem[] Containers { get; set; }
+
+        /// <summary>
+        /// Virtual directory to list recursively in each container (for example, <c>builds/1.0</c>).
+        /// Leave empty to list the entire container.
+        /// </summary>
+        public string Directory { get; set; }
 
         /// <summary>
         /// Blob URLs with container and path metadata.
@@ -39,6 +43,9 @@ namespace FireGiant.BuildTasks.AzureStorage
                 new HashSet<string>(this.Containers.Select(c => c.ItemSpec.ToLowerInvariant())
                                                    .Where(n => !String.IsNullOrEmpty(n)));
 
+            var prefix = this.Directory?.Replace('\\', '/').Trim('/');
+            prefix = String.IsNullOrEmpty(prefix) ? null : prefix + "/";
+
             var blobs = new List<ITaskItem>();
 
             foreach (var containerItem in client.GetBlobContainers(cancellationToken: this.CancellationToken))
@@ -50,7 +57,7 @@ namespace FireGiant.BuildTasks.AzureStorage
 
                 var container = client.GetBlobContainerClient(containerItem.Name);
 
-                foreach (var blobItem in container.GetBlobs(cancellationToken: this.CancellationToken))
+                foreach (var blobItem in container.GetBlobs(BlobTraits.None, BlobStates.None, prefix, this.CancellationToken))
                 {
                     var blob = container.GetBlobClient(blobItem.Name);
                     blobs.Add(new BlobTaskItem(blob.Uri, container.Name));

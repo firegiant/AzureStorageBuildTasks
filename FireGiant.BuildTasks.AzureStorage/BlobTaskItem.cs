@@ -22,11 +22,6 @@ namespace FireGiant.BuildTasks.AzureStorage
     {
         private Dictionary<string, string> metadata = new Dictionary<string, string>();
 
-        /// <summary>
-        /// Creates an item with metadata derived from the blob URL and container name.
-        /// </summary>
-        /// <param name="uri">Full URL to the blob in the Azure storage account.</param>
-        /// <param name="container">Name of the blob's container.</param>
         public BlobTaskItem(Uri uri, string container)
         {
             var absolutePath = uri.AbsolutePath;

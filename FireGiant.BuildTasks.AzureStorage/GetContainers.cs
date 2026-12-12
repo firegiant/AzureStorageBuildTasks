@@ -15,14 +15,8 @@ using TaskItem = Microsoft.Build.Utilities.TaskItem;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
-    /// <summary>
-    /// Lists containers in an Azure storage account.
-    /// </summary>
     public class GetContainers : BaseStorageTask
     {
-        /// <summary>
-        /// Container names.
-        /// </summary>
         [Output]
         public ITaskItem[] Containers { get; private set; }
 

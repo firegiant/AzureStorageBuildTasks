@@ -18,14 +18,10 @@ using TaskItem = Microsoft.Build.Utilities.TaskItem;
 
 namespace FireGiant.BuildTasks.AzureStorage
 {
-    /// <summary>
-    /// Downloads blobs to local files.
-    /// </summary>
     public class DownloadBlobs : BaseStorageTask
     {
         /// <summary>
-        /// Blob names or full URLs, including URLs returned by <see cref="GetBlobs"/>.
-        /// Omit this input to download the entire container.
+        /// Blob names or full URLs. Omit to download the entire container.
         /// </summary>
         public ITaskItem[] Blobs { get; set; }
 

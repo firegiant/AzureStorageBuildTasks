@@ -58,7 +58,7 @@ namespace FireGiant.BuildTasks.AzureStorage
         public bool StorageEmulator { get; set; }
 
         /// <summary>
-        /// Token that derived tasks can pass to Azure SDK calls to honor MSBuild cancellation.
+        /// Pass this token to Azure SDK calls so MSBuild can cancel them.
         /// </summary>
         protected CancellationToken CancellationToken => this.cancellation.Token;
 
@@ -95,17 +95,14 @@ namespace FireGiant.BuildTasks.AzureStorage
         }
 
         /// <summary>
-        /// Executes the task against the connected storage account.
+        /// Runs the task against the configured storage account.
         /// </summary>
-        /// <param name="client">Client configured for the storage account's blob service.</param>
-        /// <returns>True on success. The caller also checks for logged errors.</returns>
+        /// <returns>True on success. Logged errors fail the build task even if this method returns true.</returns>
         protected abstract Task<bool> ExecuteAsync(BlobServiceClient client);
 
         /// <summary>
-        /// Creates a blob service client from the task's connection settings.
+        /// Creates a blob service client and logs invalid connection settings.
         /// </summary>
-        /// <param name="client">The configured client, or null if configuration fails.</param>
-        /// <returns>True if the client was created. Configuration failures are logged.</returns>
         protected bool TryConnect(out BlobServiceClient client)
         {
             client = null;

@@ -32,7 +32,8 @@
               StorageConnectionString="$(StorageConnectionString)"
               StorageUseAzureCredential="$(StorageUseAzureCredential)"
               StorageEmulator="$(StorageUseEmulator)"
-              Containers="@(Container)">
+              Containers="@(Container)"
+              Directory="$(BlobDirectory)">
       <Output TaskParameter="Blobs" ItemName="Blob" />
     </GetBlobs>
   </Target>
